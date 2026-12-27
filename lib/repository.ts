@@ -18,6 +18,15 @@ export const wardrobeRepository: WardrobeRepository = {
         !Array.isArray(state.garments) ||
         !Array.isArray(state.records) ||
         !Array.isArray(state.likes) ||
+        (state.dislikedOutfits !== undefined &&
+          (!Array.isArray(state.dislikedOutfits) ||
+            state.dislikedOutfits.some(
+              (o: { itemIds?: unknown; occasion?: unknown }) =>
+                !o ||
+                !Array.isArray(o.itemIds) ||
+                o.itemIds.some((id) => typeof id !== 'string') ||
+                typeof o.occasion !== 'string',
+            ))) ||
         !state.profile ||
         !Array.isArray(state.profile.styles) ||
         !Array.isArray(state.profile.colors)

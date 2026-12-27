@@ -1,9 +1,19 @@
+import { bedrockEnabled, analyzeWithBedrock, BedrockError } from '@/lib/bedrock';
 import { isPhotoAnalysis } from '@/lib/garment-analysis';
+import { blockReviewerApi } from '@/lib/release-mode';
+import { verifyAiIdentity } from '@/lib/ai-auth';
+import { reserveAiRequest } from '@/lib/ai-allowance';
 
 export const runtime = 'nodejs';
 export const maxDuration = 100;
 const MAX_BYTES = 12 * 1024 * 1024;
 export async function POST(request: Request) {
+  const blocked = blockReviewerApi();
+  if (blocked) return blocked;
+  const identity = await verifyAiIdentity(request);
+  if (identity instanceof Response) return identity;
+  const allowance = await reserveAiRequest(identity, request.signal);
+  if (allowance) return allowance;
   const origin = request.headers.get('origin');
   const expectedOrigin = new URL(request.url);
   // Next can use an internal localhost URL while the browser uses 127.0.0.1.
@@ -26,29 +36,26 @@ export async function POST(request: Request) {
       { status: 413 },
     );
   try {
-    const backend = await fetch(
-      `${process.env.WARDROBE_GPU_URL || 'http://127.0.0.1:8092'}/analyze`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': photo.type },
-        body: await photo.arrayBuffer(),
-        signal: AbortSignal.timeout(90_000),
-        cache: 'no-store',
-      },
-    );
-    const result = await backend.json();
-    if (!backend.ok)
+    if (bedrockEnabled()) {
+      const result = await analyzeWithBedrock(Buffer.from(await photo.arrayBuffer()));
+      return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    return Response.json({error:'사진 분석 서비스를 설정하지 못했어요.'},{status:503});
+  } catch (error) {
+    if (bedrockEnabled())
       return Response.json(
-        { error: result.error || '분석을 완료하지 못했어요.' },
-        { status: backend.status },
+        {
+          error:
+            error instanceof BedrockError
+              ? error.message
+              : '사진 분석을 완료하지 못했어요. 이미지와 Bedrock 설정을 확인해주세요.',
+        },
+        { status: error instanceof BedrockError ? error.status : 502 },
       );
-    if (!isPhotoAnalysis(result)) throw new Error('Invalid prediction');
-    return Response.json(result, { headers: { 'Cache-Control': 'no-store' } });
-  } catch {
     return Response.json(
       {
         error:
-          '로컬 사진 분석에 연결하지 못했어요. GPU 분석 서버가 켜져 있는지 확인하고 다시 시도해주세요.',
+          '사진 분석 서비스를 이용할 수 없어요.',
       },
       { status: 503 },
     );

@@ -3,11 +3,12 @@ import Link from 'next/link';
 import { ArrowRight, Layers } from 'lucide-react';
 import { categories } from '@/lib/types';
 import { localDate } from '@/lib/utils';
+import { recordedActivity } from '@/lib/personalization';
 import { useWardrobe } from './store';
 import { Empty, GarmentImage, PageHeading, SectionHeading } from './ui';
 export function Insights() {
   const { state } = useWardrobe();
-  const records = state.records.filter((r) => r.status === 'recorded');
+  const records = recordedActivity(state.records);
   const counts = state.garments
     .map((g) => ({ item: g, count: records.filter((r) => r.itemIds.includes(g.id)).length }))
     .sort((a, b) => b.count - a.count);

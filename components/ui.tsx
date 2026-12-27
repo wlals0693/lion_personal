@@ -116,8 +116,13 @@ export function GarmentImage({
   return (
     <div className={`garment-image ${className}`}>
       <img
+        key={item.image}
         src={item.image}
         alt={item.name}
+        onLoad={(e) => {
+          e.currentTarget.style.display = '';
+          e.currentTarget.parentElement?.classList.remove('image-failed');
+        }}
         loading="lazy"
         onError={(e) => {
           e.currentTarget.style.display = 'none';

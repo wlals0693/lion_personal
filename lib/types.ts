@@ -58,6 +58,7 @@ export const colors = [
   '잘 모르겠어요',
 ];
 export interface Garment {
+  cloudImage?: {id:string;path:string;mime:string;size:number};
   reviewed?: boolean;
   id: string;
   name: string;
@@ -83,7 +84,9 @@ export interface Outfit {
   evaluation?: OutfitEvaluation;
 }
 export interface OutfitEvaluation {
-  protocol?: 'outfit-v2-evidence' | 'outfit-v3-sources';
+  protocol?: 'outfit-v2-evidence' | 'outfit-v3-sources' | 'outfit-v4-compare';
+  selectionRank?: number;
+  explanationStatus?: 'available' | 'withheld';
   knowledgeVersion?: string;
   groundingStatus?: 'linked' | 'insufficient';
   metadataConflict?: boolean;
@@ -119,6 +122,9 @@ export interface Profile {
   region: string;
 }
 export interface WardrobeState {
+  /** Account load preservation only; not a recommendation or taste signal. */
+  cloudPreservedOutfits?: (Outfit & { serverId: string })[];
+  dislikedOutfits?: {itemIds:string[];occasion:string}[];
   evaluatedOutfits?: Outfit[];
   version: 1;
   loggedIn: boolean;

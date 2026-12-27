@@ -1,16 +1,16 @@
 'use client';
 import { useState } from 'react';
+import { weatherRegions } from '@/lib/current-weather';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserRound, Check, LogOut, ArrowRight } from 'lucide-react';
 import { colors, styles } from '@/lib/types';
 import { toggleValue } from '@/lib/utils';
-import { failNextRequest } from '@/lib/mock-api';
 import { useWardrobe } from './store';
 import { outfitHref } from './outfits';
 import { GarmentImage, Modal, PageHeading, SectionHeading } from './ui';
 export function Profile() {
-  const { state, update, notify, reset } = useWardrobe();
+  const { state, update, notify, reset, cloudUser, logout } = useWardrobe();
   const router = useRouter();
   const [nickname, setNickname] = useState(state.profile.nickname),
     [preferred, setPreferred] = useState(state.profile.styles),
@@ -56,7 +56,7 @@ export function Profile() {
                   },
                 }))
               )
-                notify('취향과 설정을 저장했어요.');
+                notify(cloudUser?'설정을 반영했어요. 상단에서 서버 저장 상태를 확인해주세요.':'취향과 설정을 저장했어요.');
             }}
           >
             <label className="field">
@@ -105,7 +105,7 @@ export function Profile() {
             <label className="field">
               날씨 지역
               <select value={region} onChange={(e) => setRegion(e.target.value)}>
-                {['서울', '부산', '대구', '인천', '광주', '대전', '제주'].map((c) => (
+                {weatherRegions.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
               </select>
@@ -165,32 +165,16 @@ export function Profile() {
           <SectionHeading title="계정 설정" />
           <button
             className="settings-row"
-            onClick={() => {
-              if (update((s) => ({ ...s, loggedIn: false }))) router.push('/login');
-            }}
+            onClick={() => { void logout().then(()=>router.push('/login')).catch(e=>notify(e.message)); }}
           >
-            <span>로그아웃</span>
+            <span>{cloudUser?'로그아웃':'이메일 계정으로 로그인 / 로그아웃'}</span>
             <LogOut size={16} />
           </button>
           <button className="settings-row" onClick={() => setConfirm(true)}>
             <span>체험 데이터 초기화</span>
             <ArrowRight size={16} />
           </button>
-          <details className="demo-settings">
-            <summary>체험 동작 확인</summary>
-            <p className="caption">
-              다음 로그인·분석·추천 요청을 한 번 실패시켜 오류 화면과 재시도를 확인해요.
-            </p>
-            <button
-              className="button secondary"
-              onClick={() => {
-                failNextRequest();
-                notify('다음 요청에서 오류 화면을 보여드릴게요.');
-              }}
-            >
-              다음 요청 실패 체험
-            </button>
-          </details>
+
         </section>
       </div>
       {confirm && (

@@ -1,31 +1,28 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { House, Shirt, Layers, ScanLine, UserRound, ArrowUpRight, Sparkles } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { House, Shirt, Layers, ScanLine, UserRound, ArrowUpRight, CloudSun, Sun, Cloud, CloudFog, CloudRain, Snowflake, CloudLightning } from 'lucide-react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { type CurrentWeather } from '@/lib/current-weather';
+const WeatherContext = createContext<{region:string;weather:CurrentWeather|null|undefined}>({region:'',weather:null});
+export const useOutfitWeather = () => useContext(WeatherContext);
 const nav = [
   { href: '/', label: 'HOME', icon: House },
   { href: '/wardrobe', label: '옷장', icon: Shirt },
+  { href: '/collections', label: '컬렉션', icon: Layers },
   { href: '/outfits', label: '코디', icon: Layers },
   { href: '/purchase', label: '구매분석', icon: ScanLine },
 ];
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, region }: { children: ReactNode; region?: string }) {
   const path = usePathname();
+  const city = region || '서울';
+  const weather = useCurrentWeather(city);
   return (
-    <div className="app-shell">
+    <WeatherContext.Provider value={{region:city,weather}}><div className="app-shell">
       <aside className="sidebar">
         <Link href="/" className="brand">
-          <span className="brand-symbol">
-            <Sparkles size={22} />
-          </span>
-          <span>
-            <span className="brand-wordmark">
-              STYL<span>AI</span>
-            </span>
-            <span className="brand-sub">스타일아이 · YOUR WARDROBE STYLIST</span>
-          </span>
+          <span className="brand-wordmark">STYL<span>AI</span></span>
         </Link>
-        <p className="sidebar-caption">내 옷을 위한, 새로운 시선.</p>
         <nav aria-label="주요 메뉴">
           {nav.map(({ href, label, icon: Icon }) => (
             <Link
@@ -47,27 +44,15 @@ export function Shell({ children }: { children: ReactNode }) {
             착용 기록
             <ArrowUpRight size={16} />
           </Link>
-          <div className="sidebar-note">
-            <span className="status-dot" />내 옷에서 시작하는 스타일
-            <p>날씨·구매분석은 현재 체험용 예시입니다.</p>
-          </div>
+          <AccountWeather city={city} weather={weather} />
         </div>
       </aside>
       <div className="workspace">
-        <header className="topbar">
-          <Link href="/" className="mobile-brand">
-            <Sparkles size={19} />
-            STYLAI
-          </Link>
-          <span className="topbar-caption">A FRESH LOOK AT WHAT YOU OWN</span>
-          <div className="topbar-right">
-            <Link href="/profile" className="profile-link" aria-label="마이페이지">
-              <UserRound size={19} />
-            </Link>
-          </div>
+        <header className="mobile-header">
+          <Link href="/" className="mobile-brand">STYLAI</Link>
+          <AccountWeather city={city} weather={weather} />
         </header>
         <main id="main-content">{children}</main>
-        <footer className="page-footer">옷을 더 사기 전에, 내 옷의 가능성부터.</footer>
       </div>
       <nav className="bottom-nav" aria-label="모바일 주요 메뉴">
         {nav.map(({ href, label, icon: Icon }) => (
@@ -83,6 +68,59 @@ export function Shell({ children }: { children: ReactNode }) {
           </Link>
         ))}
       </nav>
+    </div></WeatherContext.Provider>
+  );
+}
+
+function useCurrentWeather(city: string) {
+  const [result, setResult] = useState<{ city: string; data: CurrentWeather | null }>();
+  useEffect(() => {
+    let request: AbortController | undefined;
+    async function refresh() {
+      if (request) return;
+      const active = new AbortController();
+      request = active;
+      try {
+        const res = await fetch('/api/weather?region=' + encodeURIComponent(city), { signal: active.signal });
+        if (!res.ok) throw Error('Weather unavailable');
+        const data: CurrentWeather = await res.json();
+        if (!active.signal.aborted) setResult({ city, data });
+      } catch {
+        if (!active.signal.aborted) setResult({ city, data: null });
+      } finally {
+        request = undefined;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, 15 * 60_000);
+    return () => { window.clearInterval(timer); request?.abort(); };
+  }, [city]);
+  return result?.city === city ? result.data : undefined;
+}
+
+function AccountWeather({ city, weather }: { city: string; weather: CurrentWeather | null | undefined }) {
+  const Icon = weather?.condition === '맑음' ? Sun
+    : weather?.condition === '흐림' ? Cloud
+    : weather?.condition === '안개' ? CloudFog
+    : weather?.condition === '눈' ? Snowflake
+    : weather?.condition === '뇌우' ? CloudLightning
+    : weather && ['이슬비', '비', '소나기'].includes(weather.condition) ? CloudRain : CloudSun;
+  return (
+    <div className="account-weather">
+      <div className="topbar-weather">
+        <Icon size={19} strokeWidth={1.4} aria-hidden="true" />
+        {weather && <strong>{Math.round(weather.temperature)}°</strong>}
+        <div className="topbar-weather-copy">
+          <span title={weather ? city + ' · ' + weather.condition : undefined}>
+            {weather ? city + ' · ' + weather.condition : city}
+          </span>
+          {weather ? <small><a className="weather-source" href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></small>
+            : <small>{weather === null ? '날씨 확인 불가' : '날씨 확인 중…'}</small>}
+        </div>
+      </div>
+      <Link href="/profile" className="profile-link" aria-label="마이페이지">
+        <UserRound size={19} aria-hidden="true" />
+      </Link>
     </div>
   );
 }

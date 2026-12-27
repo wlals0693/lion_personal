@@ -28,8 +28,8 @@ import {
 } from '@/lib/types';
 import { analyzeGarment } from '@/lib/garment-analysis';
 import { localDate, uid } from '@/lib/utils';
-import { readPhoto, wardrobeApi } from '@/lib/mock-api';
-import { sampleGarments } from '@/lib/seed';
+import { readPhoto } from '@/lib/photo';
+import { recordedActivity } from '@/lib/personalization';
 import { useWardrobe } from './store';
 import { AddButton, Empty, ErrorBox, GarmentCard, GarmentImage, Modal, PageHeading } from './ui';
 
@@ -45,9 +45,7 @@ export function Wardrobe() {
   return (
     <>
       <PageHeading
-        eyebrow="MY WARDROBE"
         title="나의 옷장"
-        description={`지금 가진 ${state.garments.length}벌, 아직 발견하지 못한 조합들.`}
         action={<AddButton />}
       />
       <div className="wardrobe-toolbar">
@@ -91,11 +89,6 @@ export function Wardrobe() {
           href={state.garments.length ? undefined : '/wardrobe/new'}
         />
       )}
-      <Link className="insight-strip" href="/insights">
-        <Sparkles size={18} />
-        <span>내 옷장, 얼마나 활용하고 있을까요?</span>
-        <span>옷장 분석 →</span>
-      </Link>
     </>
   );
 }
@@ -190,28 +183,7 @@ export function ImagePicker({
         </button>
       )}
       {error && <ErrorBox message={error} />}
-      <div className="sample-picker">
-        <p className="caption">사진이 없다면 예시로 체험해보세요</p>
-        <div>
-          {sampleGarments()
-            .filter((g) => ['t003', 'b005', 's002'].includes(g.id))
-            .map((g) => (
-              <button
-                type="button"
-                key={g.id}
-                disabled={disabled || busy}
-                onClick={() => {
-                  setError('');
-                  onChange(g.image, g);
-                }}
-                aria-label={`${g.name} 예시 사진 선택`}
-              >
-                <img src={g.image} alt={g.name} />
-                <span>{g.category}</span>
-              </button>
-            ))}
-        </div>
-      </div>
+
     </div>
   );
 }
@@ -449,9 +421,7 @@ export function GarmentEditor({ id }: { id?: string }) {
           category: categoryForType(analysis.type, v.category),
         }));
       } else {
-        const analysis = await wardrobeApi.analyzeImage(image, values.category);
-        setRealAnalysis(false);
-        setValues((v) => ({ ...v, ...analysis, name: v.name || analysis.name }));
+        throw new Error('분석할 사진을 먼저 선택해주세요.');
       }
       setStage('review');
     } catch (e) {
@@ -470,6 +440,7 @@ export function GarmentEditor({ id }: { id?: string }) {
       ...values,
       name: values.name.trim(),
       image,
+      cloudImage: existing?.image === image ? existing.cloudImage : undefined,
       excluded: existing?.excluded || false,
       source: existing?.source || 'upload',
       createdAt: existing?.createdAt || localDate(),
@@ -652,9 +623,7 @@ export function GarmentDetail({ id }: { id: string }) {
         label="옷장으로"
       />
     );
-  const count = state.records.filter(
-    (r) => r.status === 'recorded' && r.itemIds.includes(id),
-  ).length;
+  const count = recordedActivity(state.records).filter((r) => r.itemIds.includes(id)).length;
   function remove() {
     if (
       update((s) => ({
@@ -671,11 +640,11 @@ export function GarmentDetail({ id }: { id: string }) {
   return (
     <>
       <PageHeading eyebrow="GARMENT DETAILS" title="내 옷 자세히 보기" back="/wardrobe" />
-      <div className="button-row">
+      <div className="button-row garment-detail-actions">
         <Link className="button secondary" href="/wardrobe/new">
           다른 옷 등록하기
         </Link>
-        <Link className="text-button" href="/wardrobe">
+        <Link className="button secondary" href="/wardrobe">
           전체 옷장 보기
         </Link>
       </div>

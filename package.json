@@ -1,5 +1,5 @@
 {
-  "name": "ai-wardrobe-prototype",
+  "name": "stylai",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,21 +8,19 @@
     "build": "next build --webpack",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "tsx --test tests/*.test.tsx",
-    "gpu": "node scripts/start-gpu.mjs",
-    "demo": "node scripts/start-demo.mjs",
-    "capture:presentation": "node --import tsx scripts/capture-presentation.ts",
-    "refresh:presentation": "node scripts/refresh-presentation.mjs",
-    "test:gpu-web": "node --import tsx scripts/test-gpu-web.mjs",
-    "test:outfits": "node --import tsx scripts/test-gpu-web.mjs outfits"
+    "test": "node scripts/test-unit.mjs",
+    "test:web": "node scripts/test-web.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "lucide-react": "^1.31.0",
     "next": "16.3.4",
     "react": "19.2.6",
-    "react-dom": "19.2.6"
+    "react-dom": "19.2.6",
+    "sharp": "0.35.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@playwright/test": "^1.65.0",
     "@tailwindcss/postcss": "4.2.1",
     "@testing-library/react": "^16.3.3",

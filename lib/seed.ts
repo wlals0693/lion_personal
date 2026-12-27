@@ -27,11 +27,8 @@ export function sampleGarments(): Garment[] {
     createdAt: '2026-10-01',
   }));
 }
+// Example histories require an explicit opt-in. Normal initialization has no activity.
 export function initialState(): WardrobeState {
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const earlier = new Date();
-  earlier.setDate(earlier.getDate() - 4);
   return {
     version: 1,
     loggedIn: false,
@@ -44,6 +41,16 @@ export function initialState(): WardrobeState {
     },
     garments: sampleGarments(),
     likes: [],
+    records: [],
+  };
+}
+export function demoState(): WardrobeState {
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const earlier = new Date();
+  earlier.setDate(earlier.getDate() - 4);
+  return {
+    ...initialState(),
     records: [
       {
         id: 'sample-record-1',

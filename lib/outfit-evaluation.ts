@@ -3,32 +3,73 @@ import knowledge from '../scripts/outfit_knowledge.json';
 
 function validGrounding(v: Record<string, unknown>): boolean {
   if (v.protocol !== 'outfit-v3-sources') return true;
-  if (v.knowledgeVersion !== knowledge.version ||
-      !['recommend','hold','reject'].includes(String(v.decision)) ||
-      !['linked','insufficient'].includes(String(v.groundingStatus)) ||
-      !Array.isArray(v.observations) || !Array.isArray(v.reasons)) return false;
+  if (
+    v.knowledgeVersion !== knowledge.version ||
+    !['recommend', 'hold', 'reject'].includes(String(v.decision)) ||
+    !['linked', 'insufficient'].includes(String(v.groundingStatus)) ||
+    !Array.isArray(v.observations) ||
+    !Array.isArray(v.reasons)
+  )
+    return false;
   const facts = v.observations as { id: string; itemId: string; aspect: string; fact: string }[];
-  if (facts.length > 12 || new Set(facts.map(f => f?.id)).size !== facts.length || facts.some(f =>
-    !f || typeof f.id !== 'string' || typeof f.itemId !== 'string' ||
-    !['color','pattern','texture','shape'].includes(f.aspect) || typeof f.fact !== 'string' || !f.fact.trim() || f.fact.length > 100)) return false;
+  if (
+    facts.length > 12 ||
+    new Set(facts.map((f) => f?.id)).size !== facts.length ||
+    facts.some(
+      (f) =>
+        !f ||
+        typeof f.id !== 'string' ||
+        typeof f.itemId !== 'string' ||
+        !['color', 'pattern', 'texture', 'shape'].includes(f.aspect) ||
+        typeof f.fact !== 'string' ||
+        !f.fact.trim() ||
+        f.fact.length > 100,
+    )
+  )
+    return false;
   const reasons = v.reasons as OutfitEvaluation['reasons'];
-  const linked = reasons.filter(r => r?.criterionId);
+  const linked = reasons.filter((r) => r?.criterionId);
   if (v.groundingStatus === 'insufficient') return v.decision === 'hold' && linked.length === 0;
-  return linked.length === reasons.length && linked.length > 0 && linked.every(r => {
-    const criterion = knowledge.criteria.find(c => c.id === r.criterionId);
-    const refs = r.evidenceIds;
-    if (!criterion || r.principle !== criterion.principle || !refs || refs.length < 2 || refs.length > 6 ||
-      new Set(refs).size !== refs.length || !['support','conflict','uncertain'].includes(String(r.effect)) ||
-      !r.itemIds || new Set(r.itemIds).size < 2 || !r.sources || r.sources.length !== criterion.sourceIds.length) return false;
-    const evidence = refs.map(id => facts.find(f => f.id === id));
-    if (evidence.some(f => !f || !criterion.aspects.includes(f.aspect))) return false;
-    const itemIds = new Set(evidence.map(f => f!.itemId));
-    return itemIds.size === r.itemIds.length && r.itemIds.every(id => itemIds.has(id)) &&
-      r.sources.every((s, i) => {
-        const known = knowledge.sources.find(k => k.id === criterion.sourceIds[i]);
-        return known && s.id === known.id && s.url === known.url && s.title === known.title && s.locator === known.locator;
-      }) && (v.decision !== 'recommend' || r.effect === 'support');
-  });
+  return (
+    linked.length === reasons.length &&
+    linked.length > 0 &&
+    linked.every((r) => {
+      const criterion = knowledge.criteria.find((c) => c.id === r.criterionId);
+      const refs = r.evidenceIds;
+      if (
+        !criterion ||
+        r.principle !== criterion.principle ||
+        !refs ||
+        refs.length < 2 ||
+        refs.length > 6 ||
+        new Set(refs).size !== refs.length ||
+        !['support', 'conflict', 'uncertain'].includes(String(r.effect)) ||
+        !r.itemIds ||
+        new Set(r.itemIds).size < 2 ||
+        !r.sources ||
+        r.sources.length !== criterion.sourceIds.length
+      )
+        return false;
+      const evidence = refs.map((id) => facts.find((f) => f.id === id));
+      if (evidence.some((f) => !f || !criterion.aspects.includes(f.aspect))) return false;
+      const itemIds = new Set(evidence.map((f) => f!.itemId));
+      return (
+        itemIds.size === r.itemIds.length &&
+        r.itemIds.every((id) => itemIds.has(id)) &&
+        r.sources.every((s, i) => {
+          const known = knowledge.sources.find((k) => k.id === criterion.sourceIds[i]);
+          return (
+            known &&
+            s.id === known.id &&
+            s.url === known.url &&
+            s.title === known.title &&
+            s.locator === known.locator
+          );
+        }) &&
+        (v.decision !== 'recommend' || r.effect === 'support')
+      );
+    })
+  );
 }
 export const visualLabels = { cohesive: '조화로움', ordinary: '무난함', review: '확인 필요' };
 export const contextLabels = {
@@ -57,7 +98,9 @@ export function outfitCandidates(
   occasion: string,
   anchor?: string,
   offset = 0,
+  limit = 6,
 ): Outfit[] {
+  limit = Math.max(1, Math.min(36, Math.floor(limit) || 6));
   const active = items.filter((g) => !g.excluded);
   const fixed = anchor ? active.find((g) => g.id === anchor) : undefined;
   if (anchor && !fixed) return [];
@@ -83,7 +126,8 @@ export function outfitCandidates(
   const start = Math.max(0, Number.isFinite(offset) ? Math.floor(offset) : 0);
   // Lazy mixed-radix traversal: all wardrobes remain reachable, without a 120-prefix cutoff.
   // Rotate later slots with earlier digits to vary shoes/bottoms as well as tops.
-  for (let n = start; n < start + groups.length * 6 && chosen.length < 6; n++) {
+  const represented = new Set<string>();
+  for (let n = start; n < start + groups.length * limit && chosen.length < limit; n++) {
     const group = groups[n % groups.length];
     let cursor = Math.floor(n / groups.length);
     let rotation = 0;
@@ -97,7 +141,9 @@ export function outfitCandidates(
     const ids = parts.map((g) => g.id);
     const key = [...ids].sort().join('|');
     if (seen.has(key)) continue;
+    if (new Set([...represented, ...ids]).size > 24) continue;
     seen.add(key);
+    ids.forEach((id) => represented.add(id));
     chosen.push({
       id: 'outfit:' + ids.join(':'),
       itemIds: ids,
@@ -112,6 +158,13 @@ export function isOutfitEvaluation(value: unknown): value is OutfitEvaluation {
   const v = value as Record<string, unknown>;
   const shortText = (s: unknown) => typeof s === 'string' && s.trim().length > 0 && s.length <= 300;
   return (
+    (v.protocol !== 'outfit-v4-compare' ||
+      (['recommend', 'hold', 'reject'].includes(String(v.decision)) &&
+        (v.selectionRank === undefined ||
+          (Number.isInteger(v.selectionRank) &&
+            Number(v.selectionRank) >= 1 &&
+            Number(v.selectionRank) <= 2)) &&
+        (v.decision !== 'recommend' || Number.isInteger(v.selectionRank)))) &&
     validGrounding(v) &&
     (v.protocol !== 'outfit-v2-evidence' ||
       (['recommend', 'hold', 'reject'].includes(String(v.decision)) &&
@@ -151,52 +204,13 @@ export function rankEvaluated(outfits: Outfit[]): Outfit[] {
   return [...outfits].sort((a, b) => {
     if (!a.evaluation || !b.evaluation) throw new Error('Missing evaluation');
     return (
+      (a.evaluation.protocol === 'outfit-v4-compare' &&
+      b.evaluation.protocol === 'outfit-v4-compare'
+        ? (a.evaluation.selectionRank ?? 99) - (b.evaluation.selectionRank ?? 99)
+        : 0) ||
       Number(a.evaluation.context === 'unsuitable') -
         Number(b.evaluation.context === 'unsuitable') ||
       rank[a.evaluation.visual] - rank[b.evaluation.visual]
     );
   });
-}
-export async function evaluateOutfits(
-  items: Garment[],
-  candidates: Outfit[],
-  occasion: string,
-  signal?: AbortSignal,
-): Promise<{ outfits: Outfit[]; seconds: number }> {
-  const ids = new Set(candidates.flatMap((o) => o.itemIds));
-  const response = await fetch('/api/outfits/evaluate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      protocol: 'outfit-v3-sources',
-      occasion,
-      candidates: candidates.map((o) => ({ id: o.id, itemIds: o.itemIds })),
-      items: items
-        .filter((g) => ids.has(g.id))
-        .map((g) => ({
-          id: g.id,
-          category: g.category,
-          image: g.image,
-          type: g.type,
-          color: g.color,
-          reviewed: g.reviewed === true,
-        })),
-    }),
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(180_000)])
-      : AbortSignal.timeout(180_000),
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error || '코디 평가를 완료하지 못했어요.');
-  if (!Array.isArray(data.results) || data.results.length !== candidates.length)
-    throw new Error('코디 응답이 누락됐어요.');
-  const evaluated = candidates.map((candidate) => {
-    const matches = data.results.filter((r: { id: string }) => r.id === candidate.id);
-    if (matches.length !== 1 || !isOutfitEvaluation(matches[0].evaluation) ||
-      matches[0].evaluation.protocol !== 'outfit-v3-sources' ||
-      matches[0].evaluation.observations?.some((f: { itemId: string }) => !candidate.itemIds.includes(f.itemId)))
-      throw new Error('코디 응답을 확인하지 못했어요.');
-    return { ...candidate, evaluation: matches[0].evaluation };
-  });
-  return { outfits: rankEvaluated(evaluated), seconds: data.seconds };
 }

@@ -3,7 +3,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   ArrowUpRight,
-  CloudSun,
   Plus,
   Shirt,
   ScanLine,
@@ -11,8 +10,9 @@ import {
 } from 'lucide-react';
 import { useWardrobe } from './store';
 import { generateOutfits } from '@/lib/wardrobe-logic';
-import { friendlyDate, localDate } from '@/lib/utils';
-import { AddButton, Empty, GarmentCard, MockLabel, OutfitCollage, SectionHeading } from './ui';
+import { friendlyDate } from '@/lib/utils';
+import { activityRecords, recordedActivity } from '@/lib/personalization';
+import { AddButton, GarmentCard, SectionHeading } from './ui';
 export function Home() {
   const { state } = useWardrobe();
   const outfit =
@@ -24,69 +24,18 @@ export function Home() {
   const outfitLink = outfit?.evaluation
     ? `/outfits/detail?items=${encodeURIComponent(outfit.itemIds.join(','))}&occasion=${encodeURIComponent(outfit.occasion)}`
     : '/outfits';
-  const recent = [...state.records].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 2);
-  const firstName = state.profile.nickname || '나';
+  const recent = activityRecords(state.records)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 2);
   return (
     <>
-      <div className="home-greeting">
-        <div>
-          <p className="eyebrow">A GOOD DAY STARTS IN YOUR WARDROBE</p>
-          <h1>
-            {firstName}님,
-            <br className="mobile-break" /> 오늘도 나답게.
-          </h1>
-          <p className="subtle">있는 옷으로 발견하는 새로운 하루.</p>
-        </div>
-        <div className="weather">
-          <CloudSun size={29} strokeWidth={1.2} />
-          <div>
-            <strong>18°</strong>
-            <span>{state.profile.region} · 구름 조금</span>
-            <small>날씨 예시</small>
-          </div>
-        </div>
-      </div>
-      <div className="home-action-bar">
-        <span>내 옷에서 시작하는 오늘의 스타일</span>
-        <Link className="text-button" href="/wardrobe/new">
-          ＋ 옷 등록하기
+      <section className="home-outfit-prompt">
+        <h1>어떤 옷을 입을지 고민중이신가요?</h1>
+        <Link className="button primary" href={outfitLink}>
+          오늘의 코디 보기
+          <ArrowRight size={17} aria-hidden="true" />
         </Link>
-      </div>
-      {outfit ? (
-        <section className="home-hero">
-          <div className="hero-copy">
-            <span className="edition">TODAY’S EDIT / {localDate().slice(5).replace('-', '.')}</span>
-            <h2>
-              익숙한 옷의
-              <br />
-              <em>새로운 조합.</em>
-            </h2>
-            <p>
-              오늘의 옷 고민은 잠시 내려놓고,
-              <br />내 옷장에서 시작해보세요.
-            </p>
-            <MockLabel>
-              {outfit.evaluation
-                ? '내 옷 사진으로 AI가 평가한 코디'
-                : '평가 전 코디 후보 · 코디 화면에서 AI 평가'}
-            </MockLabel>
-            <Link className="button primary" href={outfitLink}>
-              오늘의 코디 보기
-              <ArrowRight size={17} />
-            </Link>
-          </div>
-          <Link className="hero-visual" href={outfitLink} aria-label="오늘의 코디 보기">
-            <OutfitCollage outfit={outfit} items={state.garments} large />
-            <span className="hero-visual-caption">01 / YOUR EVERYDAY COMBINATION</span>
-          </Link>
-        </section>
-      ) : (
-        <Empty
-          title="내 옷장에서 하루를 시작해요"
-          description="상의·하의·신발 또는 원피스·신발을 등록하면 코디를 체험할 수 있어요."
-          href="/wardrobe/new"
-        />
-      )}
+      </section>
       <div className="home-shortcuts">
         <Link href="/wardrobe">
           <span className="shortcut-icon">
@@ -114,7 +63,7 @@ export function Home() {
           </span>
           <div>
             <span>하루하루 쌓이는 취향</span>
-            <strong>착용 기록 {state.records.length}개</strong>
+            <strong>착용 기록 {recordedActivity(state.records).length}개</strong>
           </div>
           <ArrowUpRight size={18} />
         </Link>
@@ -165,18 +114,7 @@ export function Home() {
               </Link>
             </div>
           )}
-          <Link className="insight-teaser" href="/insights">
-            <span>MY WARDROBE STORY</span>
-            <h3>
-              자주 입는 옷부터
-              <br />
-              잊고 있던 옷까지.
-            </h3>
-            <span>
-              옷장 돌아보기
-              <ArrowRight size={15} />
-            </span>
-          </Link>
+
         </section>
       </div>
     </>
