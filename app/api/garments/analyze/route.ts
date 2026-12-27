@@ -16,7 +16,12 @@ export async function POST(request: Request) {
   if (allowance) return allowance;
   const origin = request.headers.get('origin');
   const expectedOrigin = new URL(request.url);
+  const forwardedProto = request.headers.get('x-forwarded-proto');
+  if (forwardedProto === 'https' || forwardedProto === 'http') {
+    expectedOrigin.protocol = forwardedProto + ':';
+  }
   // Next can use an internal localhost URL while the browser uses 127.0.0.1.
+  expectedOrigin.port = '';
   expectedOrigin.host = request.headers.get('host') || expectedOrigin.host;
   if (origin && origin !== expectedOrigin.origin)
     return Response.json({ error: '허용되지 않은 요청이에요.' }, { status: 403 });
